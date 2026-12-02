@@ -226,7 +226,7 @@ th{font-family:Fredoka,sans-serif}
 <!-- MAP -->
 <section class="scr on" id="mapS">
   <div class="top"><h1><span id="logo"></span>Word Quest</h1>
-    <div class="pills"><span class="pill" title="Days in a row">🔥 <span id="streak">0</span></span><span class="pill" title="Stars">⭐ <span id="tstars">0</span></span><span class="pill" title="Piggy bank (shared with Popoosh)">🐷 <span id="cents">0¢</span></span><span class="pill" title="Writing levels today toward TV time">📺 <span id="tvp">0/3</span></span><button class="pill" id="bookB">📒<span class="lbl"> Stickers</span></button><button class="pill" id="parB">👪<span class="lbl"> Grown-ups</span></button></div></div>
+    <div class="pills"><span class="pill" title="Days in a row">🔥 <span id="streak">0</span></span><span class="pill" title="Stars">⭐ <span id="tstars">0</span></span><button class="pill" id="pigB" title="Piggy bank (shared with Popoosh)">🐷 <span id="cents">0¢</span></button><button class="pill" id="tvB" title="Writing levels today toward TV time">📺 <span id="tvp">0/3</span></button><button class="pill" id="bookB">📒<span class="lbl"> Stickers</span></button><button class="pill" id="parB">👪<span class="lbl"> Grown-ups</span></button></div></div>
   <div class="worlds" id="worlds"></div>
   <div class="map" id="map"></div>
 </section>
@@ -402,6 +402,21 @@ $('#map').onclick=e=>{const b=e.target.closest('.node');if(!b)return;const w=W()
   if(!worldOpen(WORLDS.indexOf(w))||!nodeOpen(w,i)){wig(b);note(200,.15,'sine');return}
   start(b.dataset.n)};
 $('#bookB').onclick=()=>{drawBook();show('bookS')};
+const POPOOSH_URL='../adactype/';
+$('#pigB').onclick=()=>{const b=pzBank(),rows=b.ledger.slice(0,6);
+  const p=overlay(`<div class="ic">🐷</div><h2>Piggy Bank</h2><div style="font:700 48px Fredoka,sans-serif;color:#1b8a52">${fmtC(b.totalCents)}</div>
+   <p class="hint">Shared with the Popoosh app.</p>
+   <div style="text-align:left;max-height:230px;overflow:auto;margin:8px 0">${rows.length?rows.map(r=>`<div style="display:flex;gap:10px;justify-content:space-between;padding:7px 4px;border-bottom:1px solid #eee;font:500 15px Fredoka,sans-serif"><span>${esc(r.app||'')}${r.note?' · '+esc(r.note):''}</span><b style="white-space:nowrap">+${r.cents}¢</b></div>`).join(''):'<p class="hint">No coins yet — finish a level!</p>'}</div>
+   <div class="row"><button class="btn" id="ok">Close</button><a class="btn go" href="${POPOOSH_URL}" style="text-decoration:none">Cash out in Popoosh</a></div>`);
+  p.querySelector('#ok').onclick=closeOv;SFX.coin()};
+$('#tvB').onclick=()=>{const tv=Math.min(3,pzTv()),gm=Math.min(10,pzWriting());
+  const bar=(n,t,c)=>`<div style="display:flex;gap:6px;justify-content:center;margin:6px 0">${Array.from({length:t},(_,i)=>`<i style="width:${t>5?22:46}px;height:22px;border-radius:7px;background:${i<n?c:'#e8e1cc'}"></i>`).join('')}</div>`;
+  const p=overlay(`<div class="ic">📺</div><h2>${tv>=3?'TV time is unlocked!':'TV time'}</h2>
+   <p class="hint" style="font-size:18px">${tv>=3?'Great writing today!':`Finish ${3-tv} more writing level${3-tv===1?'':'s'} today.`}</p>${bar(tv,3,'#e0472f')}
+   <p class="hint" style="margin-top:14px">🎮 Games: ${gm}/10 writing levels today</p>${bar(gm,10,'#2952e3')}
+   <p class="hint">In Word Quest, <b>Feed Munch</b> 👾 and <b>Fix the Sign</b> 🪧 count — and so do the writing levels in Popoosh.</p>
+   <div class="row"><button class="btn" id="ok">Close</button><a class="btn go" href="${POPOOSH_URL}" style="text-decoration:none">Open Popoosh</a></div>`);
+  p.querySelector('#ok').onclick=closeOv};
 $('#parB').onclick=()=>{drawParent();show('parS')};
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{drawMap();show('mapS')});
 $('#logo').innerHTML=PUP;$('#buddy').innerHTML=PUP;
