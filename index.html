@@ -195,6 +195,12 @@ mark{background:#ffe9a8;color:inherit;border-radius:8px;padding:0 6px;font-weigh
 .vset input[type=text],.vset input[type=password],.vset select{font:16px Fredoka,sans-serif;padding:10px 12px;border-radius:12px;border:2px solid #e3d6b4;min-height:46px;width:100%;max-width:420px;background:#fff;color:#1d2142}
 .vset label.f{display:block;margin:10px 0 4px;font:600 16px Fredoka,sans-serif}
 .vstat{font:600 15px Fredoka,sans-serif;color:var(--mut);margin:8px 0}
+.earn{background:linear-gradient(#fff6c8,#ffd75c);border-radius:22px;padding:14px 12px 8px;margin:12px 0 4px;box-shadow:0 6px 0 #d9a21f;animation:popin .45s cubic-bezier(.2,1.8,.5,1)}
+.earn .eic{font-size:62px;line-height:1;display:inline-block;animation:wobble 1.2s ease-in-out infinite}
+.earn .et{font:700 26px Fredoka,sans-serif;color:#1d2142;margin-top:4px}
+.earn .es{font:500 16px Fredoka,sans-serif;color:#6b5a2a}
+.earn.bye{transition:.25s;opacity:0;transform:scale(.8)}
+@keyframes wobble{25%{transform:rotate(-12deg) scale(1.1)}75%{transform:rotate(12deg) scale(1.1)}}
 #ncW{position:fixed;inset:0;z-index:70;background:#e9f2fb;display:flex;flex-direction:column}
 #ncW .nchud{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px max(3vw,12px);background:var(--sun);font:600 18px Fredoka,sans-serif;flex-wrap:wrap}
 #ncW .nchud .btn{min-height:46px;font-size:17px}
@@ -329,7 +335,7 @@ async function say(t,rate=.8,mode){mode=mode||'n';stopAudio();const tok=sayTok;
   return new Promise(res=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(SAYAS[t]||t);if(bvoice)u.voice=bvoice;u.lang='en-US';u.rate=rate;u.pitch=1.1;u.onend=res;u.onerror=res;speechSynthesis.speak(u);setTimeout(res,600+t.length*90)}catch(e){res()}})}
 function prefetch(list){for(const [t,m] of list)clipUrl(vkey(t,m))}
 const worldClips=w=>[...w.words.map(x=>[x,'n']),...w.words.map(x=>[SENT[x],'n']),...(STORIES[w.id]?[[STORIES[w.id],'n']]:[])];
-const BUDDY_LINES=['Hooray! You did it!',"Let's go!"];
+const BUDDY_LINES=['Hooray! You did it!',"Let's go!",'You earned a bonus game!'];
 /* the full list of clips the game can speak — used by make_voices.py (via clips.json) */
 window.__wqClips=()=>{const L=[],seen=new Set();const add=(t,m)=>{const k=vkey(t,m);if(seen.has(k))return;seen.add(k);L.push({key:k,text:t==='i'?'I':t==='abcs'?"ABC's":t,mode:m})};
   Object.values(NODE).forEach(n=>add(n[2],'buddy'));BUDDY_LINES.forEach(l=>add(l,'buddy'));
@@ -425,8 +431,12 @@ $('#map').onclick=e=>{const b=e.target.closest('.node');if(!b)return;const w=W()
 $('#bookB').onclick=()=>{drawBook();show('bookS')};
 const POPOOSH_URL='../adactype/';
 $('#pigB').onclick=()=>{const b=pzBank(),rows=b.ledger.slice(0,6);
-  const p=overlay(`<div class="ic">🐷</div><h2>Piggy Bank</h2><div style="font:700 48px Fredoka,sans-serif;color:#1b8a52">${fmtC(b.totalCents)}</div>
-   <p class="hint">Shared with the Popoosh app.</p>
+  const sv=typeof b.savingsCents==='number'?b.savingsCents:0;
+  const p=overlay(`<div class="ic">🐷</div><h2>Piggy Bank</h2>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0">
+     <div style="background:#fff3d6;border-radius:16px;padding:8px"><div style="font:600 14px Fredoka,sans-serif">💳 Spending</div><div style="font:700 34px Fredoka,sans-serif;color:#e0472f">${fmtC(b.totalCents)}</div></div>
+     <div style="background:#e3f8eb;border-radius:16px;padding:8px"><div style="font:600 14px Fredoka,sans-serif">🏦 Savings</div><div style="font:700 34px Fredoka,sans-serif;color:#1b8a52">${fmtC(sv)}</div></div></div>
+   <p class="hint">When you cash out, 30% goes into savings — and savings grow 10% every month!</p>
    <div style="text-align:left;max-height:230px;overflow:auto;margin:8px 0">${rows.length?rows.map(r=>`<div style="display:flex;gap:10px;justify-content:space-between;padding:7px 4px;border-bottom:1px solid #eee;font:500 15px Fredoka,sans-serif"><span>${esc(r.app||'')}${r.note?' · '+esc(r.note):''}</span><b style="white-space:nowrap">+${r.cents}¢</b></div>`).join(''):'<p class="hint">No coins yet — finish a level!</p>'}</div>
    <div class="row"><button class="btn" id="ok">Close</button><a class="btn go" href="${POPOOSH_URL}" style="text-decoration:none">Cash out in Popoosh</a></div>`);
   p.querySelector('#ok').onclick=closeOv;SFX.coin()};
@@ -518,11 +528,17 @@ function finish(g){
   const ns=nodesOf(w),nx=ns[ns.indexOf(g.node)+1];
   const p=overlay(`<h2>${pick(['Level complete!','Hooray!','You did it!','Amazing!'])}</h2><div class="stars"><span>⭐</span><span>⭐</span><span>⭐</span></div>
    <p class="hint" style="font-size:20px">${g.best>=3?`Best combo: 🔥 x${g.best}<br>`:''}🐷 +${coins}¢ ${first?'for the piggy bank!':'(practice round)'}${writing&&first?`<br>📺 Writing levels today: ${Math.min(R.tv,3)}/3 for TV · ${Math.min(R.games,10)}/10 for games`:''}</p>${R.tvNow?'<p style="font:700 24px Fredoka,sans-serif;color:#e0472f">📺 TV time unlocked!</p>':''}${R.gamesNow?'<p style="font:700 24px Fredoka,sans-serif;color:#2952e3">🎮 Games unlocked!</p>':''}
-   <button class="btn yes" id="gB" style="margin:6px auto 0">🧩 Bonus game: Number Cross</button>
+   <div class="earn" id="earn" hidden><div class="eic">🧩</div><div class="et">You earned a bonus game!</div><div class="es">Number Cross puzzle</div>
+     <div class="row" style="margin:10px 0 2px"><button class="btn yes big" id="gB">Play now!</button><button class="btn" id="gN">Not now</button></div></div>
    <div class="row"><button class="btn" id="mB">Map</button><button class="btn" id="aB">Play again</button>${nx?`<button class="btn go" id="nB">Next ▶</button>`:''}</div>`);
   p.querySelector('#gB').onclick=openPuzzle;
+  p.querySelector('#gN').onclick=()=>{const e=p.querySelector('#earn');e.classList.add('bye');setTimeout(()=>{e.hidden=true},250)};
   [...p.querySelectorAll('.stars span')].forEach((s,i)=>{if(i<stars)setTimeout(()=>{s.classList.add('lit');SFX.star(i);burst(s,10)},450+i*420)});
   setTimeout(()=>SFX.coin(),450+stars*420);
+  const earnAt=1000+stars*420;
+  setTimeout(()=>{const e=p.querySelector('#earn');if(!e||!e.isConnected)return;e.hidden=false;
+    [523,659,784,1047,1319].forEach((f,i)=>note(f,.18,'triangle',i*.09));setTimeout(()=>{burst(e,30);confetti()},250);
+    buddy('happy','You earned a game!');say('You earned a bonus game!',.85,'buddy')},earnAt);
   p.querySelector('#mB').onclick=()=>{closeOv();stopGame();drawMap();show('mapS')};
   p.querySelector('#aB').onclick=()=>{closeOv();start(g.node,{level:g.opt.level})};
   if(nx)p.querySelector('#nB').onclick=()=>{closeOv();start(nx)};
@@ -559,7 +575,7 @@ function drawParent(){
    <label class="tog"><input type="checkbox" id="snd" ${S.sound?'checked':''}> Sound effects</label>
    <label class="tog"><input type="checkbox" id="unl" ${S.unlock?'checked':''}> Unlock every world and level</label>
    <label class="tog"><input type="checkbox" id="micT" ${S.mic!==false?'checked':''} ${SR?'':'disabled'}> Check reading with the microphone</label>
-   <p class="hint" style="text-align:left">${SR?(micBlocked?'The microphone was blocked here. It works on your GitHub Pages copy in Chrome or Safari — allow the microphone when asked.':'Buddy listens and only moves on when he hears the right word (or most of the sentence). In Chrome the recording is sent to Google to be turned into text; Safari on iPad/Mac uses Apple’s speech service.'):'This browser has no speech recognition. Use Chrome or Safari; until then, reading is checked by listening instead.'}</p>
+   <p class="hint" style="text-align:left">${SR?(micBlocked?'The microphone was blocked here. It works on your GitHub Pages copy in Chrome or Safari — allow the microphone when asked.':'Buddy listens and moves on when he hears the right word (or most of the sentence). If he says a different word 3 times (hearing nothing doesn’t count), the word is passed and comes back later; if the second round of 3 tries also fails, it is accepted so he never gets stuck. In Chrome the recording is sent to Google to be turned into text; Safari on iPad/Mac uses Apple’s speech service.'):'This browser has no speech recognition. Use Chrome or Safari; until then, reading is checked by listening instead.'}</p>
    <button class="btn" id="micTest">${MIC} Test: say “hello”</button> <span class="vstat" id="micRes"></span>
    <p class="hint" style="text-align:left">Word Quest shares the piggy bank, TV time and games unlock with the main Popoosh app (on the same device and browser). Rewards follow the main app: 10¢ for each of the first 3 levels a day, then 5¢ twice, then 1¢; a replayed level pays 1¢ and counts for nothing. Feed Munch and Fix the Sign (each difficulty) count as writing levels: 3 today unlock TV time, 10 unlock the games.</p>
    <div id="rs"><button class="btn soft" id="rst">Reset all progress</button></div></div>
@@ -585,9 +601,11 @@ function misspell(w){const base=w.toLowerCase(),out=new Set();let t=0;while(out.
   if(r<.35&&L>1){const i=Math.floor(Math.random()*(L-1));[a[i],a[i+1]]=[a[i+1],a[i]]}else if(r<.55&&L>2){a.splice(Math.floor(Math.random()*L),1)}else if(r<.7){a.splice(Math.floor(Math.random()*(L+1)),0,pick([...'aeiouhnt']))}else{const i=Math.floor(Math.random()*L),v='aeiou';a[i]=v.includes(a[i])?pick([...v].filter(x=>x!==a[i])):pick([...'eaohnt'].filter(x=>x!==a[i]))}
   const s=a.join('');if(s&&s!==base&&!ALL.map(x=>x.toLowerCase()).includes(s))out.add(s)}return[...out]}
 const toks=(text,marks)=>text.split(' ').map(t=>`<button class="tok ${marks.includes(clean(t))?'hit':''}">${t}</button>`).join(' ');
+/* reading aloud: 3 tries per round; round 1 passes the word (it comes back later), round 2 accepts it */
+const TRIES=3;
 /* ---------- the games ---------- */
 const GAMES={
-meet(a,A){let q=shuffle(A.words),done=0,total=q.length,tries=0,fix=false,missed=new Set(),busy=false,heard='';
+meet(a,A){let q=shuffle(A.words),done=0,total=q.length,tries=0,fix=false,missed=new Set(),busy=false,heard='';const rounds={};
   const requeue=w=>{if(!missed.has(w)){missed.add(w);q.push(w);total++}};
   const draw=()=>{if(!q.length)return A.done();const w=q[0];A.prog(done,total);
     if(!micOK())return pickDraw(w);
@@ -607,10 +625,16 @@ meet(a,A){let q=shuffle(A.words),done=0,total=q.length,tries=0,fix=false,missed=
     busy=true;const b=a.querySelector('#mic');b.classList.add('on');b.querySelector('span').textContent='Listening…';
     const r=await listen(h=>heardWord(w,h));if(!A.alive())return;busy=false;
     if(r.err==='blocked'){buddy('sad',"The microphone is off. Let's check by listening!");draw();return}
-    if(r.err){heard='';buddy('sad',"I didn't hear you. Read it loud!");draw();return}
     if(r.ok){heard='';fix=false;tries=0;A.good(a.querySelector('#cd'),w);q.shift();done++;busy=true;A.later(()=>{busy=false;draw()},900);return}
-    heard=r.heard;tries++;A.bad(a.querySelector('#cd'),w);
-    if(tries>=2){fix=true;tries=0;requeue(w);draw();busy=true;await say(w);busy=false;if(A.alive())buddy(null,'Now you say it!')}else draw()}
+    /* a wrong word was heard: 3 tries per round.
+       Round 1: after 3 tries the word is passed and comes back later. Round 2: after 3 tries it is accepted. */
+    if(r.err){heard='';buddy('sad',"I didn't hear you. Read it loud!");draw();return}  /* nothing heard: doesn't count as a try */
+    tries++;heard=r.heard;A.bad(a.querySelector('#cd'),w);
+    if(tries>=TRIES){tries=0;heard='';fix=false;busy=true;
+      if(!rounds[w]){rounds[w]=2;buddy(null,"Let's come back to this one!");say(w);q.shift();q.push(w);total++}
+      else{buddy('happy',"Good try! Let's keep going.");q.shift();done++}
+      A.later(()=>{busy=false;draw()},1600);return}
+    if(tries===2){fix=true;draw();busy=true;await say(w);busy=false;if(A.alive())buddy(null,'Now you say it!')}else draw()}
   draw()},
 twins(a,A){const pw=shuffle(A.words).slice(0,6);let cards=shuffle([...pw,...pw]).map(w=>({w,up:0,ok:0})),first=null,lock=false,found=0;
   a.innerHTML=`<p class="hint">Flip two cards. Find the twins!</p><div class="mem">${cards.map((c,i)=>`<button class="mc" data-i="${i}" aria-label="card"><div class="in"><div class="f">?</div><div class="b">${c.w}</div></div></button>`).join('')}</div>`;
@@ -654,21 +678,24 @@ pop(a,A){const goal=10;let target=null,hits=0,bubs=[],raf,last=0;
   const loop=t=>{const dt=last?Math.min(.05,(t-last)/1000):0;last=t;for(const o of bubs.slice()){o.y-=o.v*dt;o.ph+=dt*2;o.el.style.transform=`translate(${Math.sin(o.ph)*10}px,${o.y}px)`;if(o.y<-130){o.el.remove();bubs=bubs.filter(x=>x!==o)}}raf=requestAnimationFrame(loop)};
   tg.onclick=()=>say(target);newT();spawn();const iv=setInterval(spawn,1050);raf=requestAnimationFrame(loop);
   A.stop(()=>{cancelAnimationFrame(raf);clearInterval(iv)})},
-detective(a,A){let q=shuffle(A.words),total=q.length,done=0;
+detective(a,A){let q=shuffle(A.words),total=q.length,done=0;const rounds={};
   const next=()=>{if(!q.length)return A.done();A.prog(done,total);const w=q[0],text=SENT[w];let found=false,tries=0,busy=false,heard='';
     const draw=()=>{a.innerHTML=`<div class="find">🔍 Find <button class="say" data-say="${w}">${w} ${SPK}</button></div><div class="card" id="cd"><p class="sent">${toks(text,found?[w.toLowerCase()]:[])}</p>${heard?`<p class="heard">I heard: “${esc(heard)}”</p>`:''}</div>
-      ${found&&micOK()?`<p class="hint">${tries>=2?'Listen to Buddy, then read it to me!':'Now read the whole sentence out loud!'}</p><div class="row"><button class="mic" id="mic">${MIC}<span>Tap and read!</span></button></div>`:''}
+      ${found&&micOK()?`<p class="hint">${tries>=2?'Listen to Buddy, then read it to me!':'Now read the whole sentence out loud!'}${tries?` <span style="white-space:nowrap">(try ${tries+1} of ${TRIES})</span>`:''}</p><div class="row"><button class="mic" id="mic">${MIC}<span>Tap and read!</span></button></div>`:''}
       ${found?'':`<div class="row"><button class="btn" data-say="${text}">${SPK} Read it to me</button></div>`}`};
     const advance=()=>{q.shift();done++;A.later(next,1100)};
     a.onclick=async e=>{
       if(e.target.closest('#mic')&&!busy){busy=true;const b=a.querySelector('#mic');b.classList.add('on');b.querySelector('span').textContent='Listening…';
         const r=await listen(h=>sentenceScore(text,h,w)>=.6,10000);if(!A.alive())return;busy=false;
         if(r.err==='blocked'){buddy('sad','The microphone is off.');A.good(null,w,{quiet:true});await say(text);if(A.alive())advance();return}
-        if(r.err){buddy('sad',"I didn't hear you. Read it loud!");draw();return}
         if(r.ok){heard='';A.good(a.querySelector('#cd'),w);advance();return}
-        heard=r.heard;tries++;A.bad(a.querySelector('#cd'),w);draw();
+        if(r.err){buddy('sad',"I didn't hear you. Read it loud!");draw();return}
+        tries++;heard=r.heard;A.bad(a.querySelector('#cd'),w);draw();
+        if(tries>=TRIES){busy=true;
+          if(!rounds[w]){rounds[w]=2;buddy(null,"Let's come back to this one!");q.shift();q.push(w);total++;A.later(next,1400)}
+          else{buddy('happy',"Good try! Let's keep going.");advance()}
+          return}
         if(tries===2){busy=true;await say(text);busy=false}
-        if(tries>=4){buddy(null,"Good try! Let's keep going.");advance()}
         return}
       const t=e.target.closest('.tok');if(!t||found)return;const c=clean(t.textContent);
       if(c===w.toLowerCase()){found=true;draw();A.good(a.querySelector('.tok.hit'),w);
@@ -717,20 +744,25 @@ sign(a,A){const L=A.level||1;let q=shuffle(A.words),total=q.length,done=0,missed
     A.key(key);a.onclick=e=>{const b=e.target.closest('[data-k]');if(b)key(b.dataset.k)};
     draw();A.later(()=>say(text),300)};
   next()},
-boss(a,A){const goal=12;let n=0;const pool=shuffle([...A.words,...A.words,...A.words]);let qi=0;
+boss(a,A){const goal=12;let n=0;const pool=shuffle([...A.words,...A.words,...A.words]);let qi=0;const rounds={},retry=[];
   a.innerHTML=`<div class="race"><div class="track" id="tr"><span class="moon">🌕</span>${Array.from({length:goal},(_,i)=>`<i class="sp" style="bottom:${8+i*(80/goal)}%"></i>`).join('')}<span class="rk" id="rk" style="bottom:6%">🚀</span></div><div id="qz"></div></div>`;
   const rk=a.querySelector('#rk'),qz=a.querySelector('#qz');
   const win=el=>{n++;A.good(el,null,{quiet:true});rk.style.bottom=(6+n*(80/goal))+'%';SFX.whoosh();
     if(n>=goal){A.later(()=>{rk.style.bottom='110%';banner('To the moon!')},500);A.later(A.done,1700)}else A.later(ask,800)};
-  const ask=()=>{A.prog(n,goal);const w=pool[qi++%pool.length],kind=micOK()&&n%3===2?'say':n%3===1&&w.length>1?'spell':'hear';
-    if(kind==='say'){let busy=false;
+  const ask=()=>{A.prog(n,goal);let w=pool[qi++%pool.length];const kind=micOK()&&n%3===2?'say':n%3===1&&w.length>1?'spell':'hear';
+    if(kind==='say'){let busy=false,tries=0;const rr=retry.findIndex(x=>n>=x.after);if(rr>=0){w=retry[rr].w;retry.splice(rr,1)}
       qz.innerHTML=`<p class="hint">Read this word out loud!</p><div class="card" id="cd"><div class="big">${w}</div></div><div class="row"><button class="mic" id="mic">${MIC}<span>Tap and read!</span></button></div>`;
       qz.onclick=async e=>{if(!e.target.closest('#mic')||busy)return;busy=true;const b=qz.querySelector('#mic');b.classList.add('on');b.querySelector('span').textContent='Listening…';
         const r=await listen(h=>heardWord(w,h));if(!A.alive())return;busy=false;b.classList.remove('on');b.querySelector('span').textContent='Tap and read!';
         if(r.ok){qz.onclick=null;S.score[w]=(S.score[w]||0)+1;win(qz.querySelector('#cd'))}
         else if(r.err==='blocked'){ask()}
         else if(r.err){buddy('sad',"I didn't hear you. Read it loud!")}
-        else{A.bad(qz.querySelector('#cd'),w);busy=true;await say(w);busy=false;if(A.alive())buddy(null,'Now you say it!')}};
+        else{tries++;A.bad(qz.querySelector('#cd'),w);
+          if(tries>=TRIES){qz.onclick=null;
+            if(!rounds[w]){rounds[w]=2;retry.push({w,after:n+1});buddy(null,"Let's come back to this one!");say(w);A.later(ask,1500)}
+            else{buddy('happy',"Good try! Let's keep going.");win(qz.querySelector('#cd'))}
+            return}
+          if(tries===2){busy=true;await say(w);busy=false;if(A.alive())buddy(null,'Now you say it!')}}};
       return}
     const opts=kind==='spell'?shuffle([w,...misspell(w)]).slice(0,4):options(w,A.words);
     qz.innerHTML=`<p class="hint">${kind==='spell'?'Which one is spelled right?':'Which word do you hear?'}</p><button class="ear" data-say="${w}" aria-label="Hear it">${SPK}</button><div class="opts">${opts.map(o=>`<button class="opt" data-o="${o}">${o}</button>`).join('')}</div>`;
