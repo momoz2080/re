@@ -507,7 +507,7 @@ function writeRound(g){
       <div class="slots ${st}">${[...t].map((c,i)=>`<span class="slot" style="display:inline-grid;place-items:center">${typed[i]?(w[i]==='I'?'I':typed[i]):''}</span>`).join('')}</div>
       ${fix?`<p class="fix">It is spelled <b>${w}</b>. Now you write it!</p>`:''}
       <div class="row"><button class="btn go" data-say="${w}">${SPK} Hear it</button><button class="btn" data-say="${SENT[w]}">In a sentence</button></div>${KB}`};
-    const check=()=>{if(typed===t){st='good';draw();A.good(a.querySelector('.slots'),w);say(w);q.shift();done++;A.later(next,1200)}
+    const check=()=>{if(typed===t){st='good';draw();A.good(a.querySelector('.slots'),w);stopAudio();q.shift();done++;A.later(next,1100)}
       else{st='bad';draw();A.bad(a.querySelector('.slots'),w);buddy('sad','Look how it is spelled!');say(w);
         A.later(()=>{st='';typed='';fix=true;if(!missed.has(w)){missed.add(w);q.push(w);total++}draw()},900)}};
     const key=k=>{if(st)return;if(k==='back'){typed=typed.slice(0,-1);draw();return}if(typed.length>=t.length)return;typed+=k;note(700,.05,'square',0,.05);draw();if(typed.length===t.length)check()};
@@ -730,7 +730,7 @@ munch(a,A){let q=shuffle(A.words),total=q.length,done=0,missed=new Set();
     const place=i=>{const t=tiles[i];if(!t||t.u||st)return;const k=slots.indexOf(null);if(k<0)return;slots[k]=t;t.u=1;SFX.pop();draw(k);if(!slots.includes(null))check()};
     const check=()=>{
       if(slots.map(t=>t.c).join('')===w){st='good';draw();const m=a.querySelector('#mn');m.classList.add('open');const f=document.createElement('div');f.className='feed';f.textContent=w;f.style.top=a.querySelector('.slots').offsetTop+'px';a.appendChild(f);
-        A.later(()=>{m.classList.remove('open');m.classList.add('chomp');SFX.chomp();A.good(m,w,{quiet:true});buddy('happy','Yum! Munch loved '+w+'!');say(w)},600);q.shift();done++;A.later(next,1900)}
+        A.later(()=>{m.classList.remove('open');m.classList.add('chomp');SFX.chomp();A.good(m,w,{quiet:true});buddy('happy','Yum! Munch loved '+w+'!')},600);q.shift();done++;A.later(next,1900)}
       else{st='bad';draw();a.querySelector('#mn').classList.add('yuck');A.bad(a.querySelector('.slots'),w);buddy('sad','Yuck! Wrong order.');say(w);
         A.later(()=>{fix=true;st='';slots=slots.map(()=>null);tiles.forEach(t=>t.u=0);if(!missed.has(w)){missed.add(w);q.push(w);total++}draw()},900)}};
     a.onclick=e=>{const tb=e.target.closest('.tile');if(tb){place(+tb.dataset.t);return}
@@ -748,7 +748,7 @@ sign(a,A){const L=A.level||1;let q=shuffle(A.words),total=q.length,done=0,missed
       <div class="row"><button class="btn go" data-say="${text}">${SPK} Hear the sentence</button><button class="btn" data-say="${w}">Hear the word</button></div>
       <div class="kb">${['qwertyuiop','asdfghjkl','zxcvbnm'].map((r,ri)=>`<div>${[...r].map(c=>`<button data-k="${c}">${c}</button>`).join('')}${ri===2?'<button class="wide" data-k="back">⌫ back</button>':''}</div>`).join('')}</div>`};
     const check=()=>{const g=[...orig].map((c,j)=>miss.includes(j)?typed[j]:c).join('').toLowerCase();
-      if(g===orig.toLowerCase()){st='good';draw();A.good(a.querySelector('#sg'),w);say(text);q.shift();done++;A.later(next,1900)}
+      if(g===orig.toLowerCase()){st='good';draw();A.good(a.querySelector('#sg'),w);stopAudio();q.shift();done++;A.later(next,1300)}
       else{A.bad(a.querySelector('#sg'),w);say(w);A.later(()=>{fix=true;typed={};if(!missed.has(w)){missed.add(w);q.push(w);total++}draw()},800)}};
     const key=k=>{if(st)return;if(k==='back'){for(let j=miss.length-1;j>=0;j--)if(typed[miss[j]]){delete typed[miss[j]];break}draw();return}
       const j=miss.find(x=>!typed[x]);if(j==null)return;typed[j]=orig[j]==='I'&&k==='i'?'I':k;note(700,.05,'square',0,.05);draw();if(miss.every(x=>typed[x]))check()};
