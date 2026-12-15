@@ -305,7 +305,7 @@ function note(f,d=.15,type='triangle',when=0,vol=.13){if(!S.sound)return;try{ens
 let VC={},vcState='loading';const bufs=new Map();
 const normT=t=>/^[A-Za-z']+$/.test(t)?t.toLowerCase():t;
 const vkey=(t,m)=>m+'|'+normT(t);
-fetch('voices.json',{cache:'force-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{VC=j.clips||j;vcState='ok'}).catch(()=>{vcState='none'});
+fetch('voices.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{VC=j.clips||j;vcState='ok'}).catch(()=>{vcState='none'});
 function b64buf(s){const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer}
 function getBuf(k){if(bufs.has(k))return bufs.get(k);if(!VC[k])return null;ensureAC();const p=new Promise((res,rej)=>ac.decodeAudioData(b64buf(VC[k]),res,rej)).then(trimBuf).catch(()=>null);bufs.set(k,p);return p}
 function trimBuf(b){try{const d=b.getChannelData(0),th=.015;let s=0,e=d.length;while(s<e&&Math.abs(d[s])<th)s++;while(e>s&&Math.abs(d[e-1])<th)e--;s=Math.max(0,s-Math.round(b.sampleRate*.05));e=Math.min(d.length,e+Math.round(b.sampleRate*.1));if(e-s<b.sampleRate*.1||(s<b.sampleRate*.02&&d.length-e<b.sampleRate*.02))return b;const o=ac.createBuffer(b.numberOfChannels,e-s,b.sampleRate);for(let c=0;c<b.numberOfChannels;c++)o.copyToChannel(b.getChannelData(c).subarray(s,e),c);return o}catch(x){return b}}
@@ -382,7 +382,7 @@ function confetti(){const c=['#ffc83d','#2952e3','#e0472f','#27b26b','#ff9fb4'];
 const wig=el=>{if(!el)return;el.classList.remove('wig');void el.offsetWidth;el.classList.add('wig')};
 /* ---------- shared Popoosh rewards: same storage keys as the main app (momoz2080.github.io/adactype) ---------- */
 const PZ={bank:'playground_piggyBank_v1',streaks:'popooshNotebook_streaks_v1',tvAlert:'popoosh_tvAlert_v1'};
-const PZ_TV=['writing::sentences','writing::handwriting','writing::dictation','writing::worddictation','writing::sentences2','writing::sentences3','writing::wordquest'];
+const PZ_TV=['writing::sentences','writing::handwriting','writing::dictation','writing::worddictation','writing::sentences2','writing::sentences3','tv::wordquest'];
 const pzToday=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const pzGet=(k,def)=>{try{return JSON.parse(localStorage.getItem(k))||def}catch(e){return def}};
 const pzSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -392,6 +392,16 @@ function pzTv(){const st=pzGet(PZ.streaks,{}),t=pzToday();let n=0;PZ_TV.forEach(
 function pzWriting(){const st=pzGet(PZ.streaks,{}),t=pzToday();let n=0;for(const k in st)if(k.indexOf('writing::')===0&&st[k]&&st[k].date===t)n+=st[k].count||0;return n}
 /* first finish: same tiers as the main app (10¢ x3, 5¢ x2, then 1¢ per day) and it counts for TV/games
    if it is a writing level; a replay pays 1¢ and counts for nothing */
+/* TV by stage: finishing every level of one stage in a single day unlocks TV (each stage once).
+   Marks 'tv::wordquest' with 3 (= the main app's TV_NEEDED) for today; it is not a 'writing::' key, so it doesn't add to the games count. */
+function stageToday(w){const t=pzToday();if(!S.today||S.today.date!==t)S.today={date:t,done:{}};const d=S.today.done[w.id]||[];
+  const need=nodesOf(w).filter(n=>n!=='chest');return{done:need.filter(n=>d.includes(n)).length,total:need.length,used:!!(S.tvStages||{})[w.id]}}
+function markStageLevel(w,node){const t=pzToday();if(!S.today||S.today.date!==t)S.today={date:t,done:{}};const d=S.today.done[w.id]=S.today.done[w.id]||[];if(!d.includes(node))d.push(node);
+  const st=stageToday(w);if(st.done<st.total||st.used)return false;
+  S.tvStages=S.tvStages||{};S.tvStages[w.id]=t;const before=pzTv();const k=pzGet(PZ.streaks,{});k['tv::wordquest']={date:t,count:3};pzSet(PZ.streaks,k);
+  if(before<3){let seen=null;try{seen=localStorage.getItem(PZ.tvAlert)}catch(e){}if(seen!==t){try{localStorage.setItem(PZ.tvAlert,t)}catch(e){}
+    try{fetch('https://ntfy.sh/popoosh-adrian-tv-k7q2m9x4',{method:'POST',headers:{'Title':'Adrian unlocked TV time','Tags':'tv,tada'},body:'Adrian finished a whole Word Quest stage today ('+w.name+').'}).catch(()=>{})}catch(e){}}}
+  return true}
 function pzReward(writing,replay,note){
   const before={tv:pzTv(),games:pzWriting()};let cents=1;
   if(!replay){const key=writing?'writing::wordquest':'reading::wordquest',st=pzGet(PZ.streaks,{}),t=pzToday();let e=st[key];if(!e||e.date!==t)e={date:t,count:0};cents=e.count<3?10:e.count<5?5:1;e.count++;st[key]=e;pzSet(PZ.streaks,st)}
@@ -408,7 +418,7 @@ const totalStars=()=>Object.entries(S.stars).filter(([k])=>!/\|sign\d$/.test(k))
 const isDone=(w,n)=>n==='chest'?!!S.chests[w.id]:(S.stars[w.id+'|'+n]||0)>0;
 function worldOpen(i){if(S.unlock||i===0)return true;return isDone(WORLDS[i-1],'boss')}
 function nodeOpen(w,i){const ns=nodesOf(w);return S.unlock||i===0||isDone(w,ns[i-1])}
-function drawTop(){$('#cents').textContent=fmtC(pzBank().totalCents);const tv=Math.min(3,pzTv());$('#tvp').textContent=tv>=3?'TV ✓':tv+'/3';$('#tstars').textContent=totalStars();$('#streak').textContent=S.streak.days||0}
+function drawTop(){$('#cents').textContent=fmtC(pzBank().totalCents);const tv=pzTv(),stT=stageToday(W());$('#tvp').textContent=tv>=3?'TV ✓':stT.used?'—':stT.done+'/'+stT.total;$('#tstars').textContent=totalStars();$('#streak').textContent=S.streak.days||0}
 function drawMap(){
   drawTop();
   $('#worlds').innerHTML=WORLDS.map((w,i)=>{const ns=nodesOf(w).filter(n=>n!=='chest'),got=ns.reduce((a,n)=>a+(S.stars[w.id+'|'+n]||0),0);const op=worldOpen(i);return `<button class="wchip ${w.id===S.world?'on':''} ${op?'':'lock'}" data-w="${w.id}" style="background:${w.th[2]}">${op?'':'🔒 '}${w.name}<small>${w.th[0]} · ⭐${got}/${ns.length*3}</small></button>`}).join('');
@@ -440,12 +450,12 @@ $('#pigB').onclick=()=>{const b=pzBank(),rows=b.ledger.slice(0,6);
    <div style="text-align:left;max-height:230px;overflow:auto;margin:8px 0">${rows.length?rows.map(r=>`<div style="display:flex;gap:10px;justify-content:space-between;padding:7px 4px;border-bottom:1px solid #eee;font:500 15px Fredoka,sans-serif"><span>${esc(r.app||'')}${r.note?' · '+esc(r.note):''}</span><b style="white-space:nowrap">+${r.cents}¢</b></div>`).join(''):'<p class="hint">No coins yet — finish a level!</p>'}</div>
    <div class="row"><button class="btn" id="ok">Close</button><a class="btn go" href="${POPOOSH_URL}" style="text-decoration:none">Cash out in Popoosh</a></div>`);
   p.querySelector('#ok').onclick=closeOv;SFX.coin()};
-$('#tvB').onclick=()=>{const tv=Math.min(3,pzTv()),gm=Math.min(10,pzWriting());
+$('#tvB').onclick=()=>{const tv=Math.min(3,pzTv()),gm=Math.min(10,pzWriting()),w=W(),st=stageToday(w);
   const bar=(n,t,c)=>`<div style="display:flex;gap:6px;justify-content:center;margin:6px 0">${Array.from({length:t},(_,i)=>`<i style="width:${t>5?22:46}px;height:22px;border-radius:7px;background:${i<n?c:'#e8e1cc'}"></i>`).join('')}</div>`;
   const p=overlay(`<div class="ic">📺</div><h2>${tv>=3?'TV time is unlocked!':'TV time'}</h2>
-   <p class="hint" style="font-size:18px">${tv>=3?'Great writing today!':`Finish ${3-tv} more writing level${3-tv===1?'':'s'} today.`}</p>${bar(tv,3,'#e0472f')}
+   <p class="hint" style="font-size:18px">${tv>=3?'Great work today!':st.used?`${w.name} already unlocked TV once. Pick a new stage, or do 3 writing levels in Popoosh.`:`Finish all ${st.total} levels of ${w.name} today to unlock TV.`}</p>${tv>=3||st.used?'':bar(st.done,st.total,'#e0472f')}
    <p class="hint" style="margin-top:14px">🎮 Games: ${gm}/10 writing levels today</p>${bar(gm,10,'#2952e3')}
-   <p class="hint">In Word Quest, <b>Feed Munch</b> 👾 and <b>Fix the Sign</b> 🪧 count — and so do the writing levels in Popoosh.</p>
+   <p class="hint">Each Word Quest stage can unlock TV once. In Popoosh, 3 writing levels a day also unlock TV.</p>
    <div class="row"><button class="btn" id="ok">Close</button><a class="btn go" href="${POPOOSH_URL}" style="text-decoration:none">Open Popoosh</a></div>`);
   p.querySelector('#ok').onclick=closeOv};
 $('#parB').onclick=()=>{drawParent();show('parS')};
@@ -520,6 +530,7 @@ function finish(g){
   const sk=g.node==='sign'?w.id+'|sign'+g.opt.level:w.id+'|'+g.node;
   const first=!S.paid[sk];S.paid[sk]=1;const writing=g.node==='munch'||g.node==='sign';const R=pzReward(writing,!first,w.name+' · '+NODE[g.node][1]+(g.node==='sign'?' (level '+g.opt.level+')':''));const coins=R.cents;S.cents+=coins;
   S.stars[sk]=Math.max(S.stars[sk]||0,stars);
+  const tvStage=markStageLevel(w,g.node),ST=stageToday(w);
   if(g.node==='sign')S.stars[w.id+'|sign']=Math.max(S.stars[w.id+'|sign']||0,stars);
   const d=new Date(),td=d.toDateString(),yd=new Date(d-864e5).toDateString();
   if(S.streak.last!==td){S.streak.days=S.streak.last===yd?(S.streak.days||0)+1:1;S.streak.last=td}
@@ -527,7 +538,7 @@ function finish(g){
   $('#pbar').style.width='100%';SFX.win();confetti();buddy('happy','You did it!');setTimeout(()=>say('Hooray! You did it!',.85,'buddy'),900);
   const ns=nodesOf(w),nx=ns[ns.indexOf(g.node)+1];
   const p=overlay(`<h2>${pick(['Level complete!','Hooray!','You did it!','Amazing!'])}</h2><div class="stars"><span>⭐</span><span>⭐</span><span>⭐</span></div>
-   <p class="hint" style="font-size:20px">${g.best>=3?`Best combo: 🔥 x${g.best}<br>`:''}🐷 +${coins}¢ ${first?'for the piggy bank!':'(practice round)'}${writing&&first?`<br>📺 Writing levels today: ${Math.min(R.tv,3)}/3 for TV · ${Math.min(R.games,10)}/10 for games`:''}</p>${R.tvNow?'<p style="font:700 24px Fredoka,sans-serif;color:#e0472f">📺 TV time unlocked!</p>':''}${R.gamesNow?'<p style="font:700 24px Fredoka,sans-serif;color:#2952e3">🎮 Games unlocked!</p>':''}
+   <p class="hint" style="font-size:20px">${g.best>=3?`Best combo: 🔥 x${g.best}<br>`:''}🐷 +${coins}¢ ${first?'for the piggy bank!':'(practice round)'}${ST.used&&!tvStage?'':`<br>📺 ${w.name} today: ${ST.done}/${ST.total} levels${ST.done<ST.total?' — finish them all for TV time!':''}`}${writing&&first?`<br>🎮 Writing levels today: ${Math.min(R.games,10)}/10 for games`:''}</p>${tvStage?`<p style="font:700 24px Fredoka,sans-serif;color:#e0472f">📺 You finished all of ${w.name}! TV time unlocked!</p>`:''}${R.gamesNow?'<p style="font:700 24px Fredoka,sans-serif;color:#2952e3">🎮 Games unlocked!</p>':''}
    <div class="earn" id="earn" hidden><div class="eic">🧩</div><div class="et">You earned a bonus game!</div><div class="es">Number Cross puzzle</div>
      <div class="row" style="margin:10px 0 2px"><button class="btn yes big" id="gB">Play now!</button><button class="btn" id="gN">Not now</button></div></div>
    <div class="row"><button class="btn" id="mB">Map</button><button class="btn" id="aB">Play again</button>${nx?`<button class="btn go" id="nB">Next ▶</button>`:''}</div>`);
@@ -577,7 +588,7 @@ function drawParent(){
    <label class="tog"><input type="checkbox" id="micT" ${S.mic!==false?'checked':''} ${SR?'':'disabled'}> Check reading with the microphone</label>
    <p class="hint" style="text-align:left">${SR?(micBlocked?'The microphone was blocked here. It works on your GitHub Pages copy in Chrome or Safari — allow the microphone when asked.':'Buddy listens and moves on when he hears the right word (or most of the sentence). If he says a different word 3 times (hearing nothing doesn’t count), the word is passed and comes back later; if the second round of 3 tries also fails, it is accepted so he never gets stuck. In Chrome the recording is sent to Google to be turned into text; Safari on iPad/Mac uses Apple’s speech service.'):'This browser has no speech recognition. Use Chrome or Safari; until then, reading is checked by listening instead.'}</p>
    <button class="btn" id="micTest">${MIC} Test: say “hello”</button> <span class="vstat" id="micRes"></span>
-   <p class="hint" style="text-align:left">Word Quest shares the piggy bank, TV time and games unlock with the main Popoosh app (on the same device and browser). Rewards follow the main app: 10¢ for each of the first 3 levels a day, then 5¢ twice, then 1¢; a replayed level pays 1¢ and counts for nothing. Feed Munch and Fix the Sign (each difficulty) count as writing levels: 3 today unlock TV time, 10 unlock the games.</p>
+   <p class="hint" style="text-align:left">Word Quest shares the piggy bank, TV time and games unlock with the main Popoosh app (on the same device and browser). Rewards follow the main app: 10¢ for each of the first 3 levels a day, then 5¢ twice, then 1¢; a replayed level pays 1¢ and counts for nothing. TV time: finishing every level of one Word Quest stage in a single day unlocks TV (each stage once; the treasure chest isn't needed). Feed Munch and Fix the Sign still count toward the games (10 writing levels a day), but not toward TV on their own.</p>
    <div id="rs"><button class="btn soft" id="rst">Reset all progress</button></div></div>
   <div class="box"><h3 style="margin-top:0">Voice</h3><p class="vstat" id="vcS"></p><button class="btn" id="vcT">${SPK} Test the voice</button><p class="hint" style="text-align:left">No sound on a tablet? Turn the volume up, and on an iPad make sure Silent mode is off for the device sounds; then tap Test the voice.</p></div>
   <div class="box"><h3 style="margin-top:0">How the quest teaches</h3><table><thead><tr><th>Stage</th><th>Words</th><th>Learning goal</th></tr></thead><tbody><tr><td>Stage 1</td><td>5–8</td><td>Recognize and pronounce</td></tr><tr><td>Stage 2</td><td>8–10</td><td>Read words independently</td></tr><tr><td>Stage 3</td><td>8–10</td><td>Recognize words in sentences</td></tr><tr><td>Stage 4</td><td>10–13</td><td>Read words in short stories</td></tr></tbody></table>
@@ -590,7 +601,7 @@ function drawParent(){
   $('#unl').onchange=e=>{S.unlock=e.target.checked;save()};
   $('#parP').onclick=e=>{const b=e.target.closest('.wbtn');if(b){const w=b.dataset.m;S.mastered[w]=!S.mastered[w];if(S.mastered[w]){SFX.good(0);say(w)}save();const y=scrollY;drawParent();scrollTo(0,y);return}
     if(e.target.id==='rst')$('#rs').innerHTML='Clear stars, stickers, words and piggy bank? <button class="btn soft" id="yes">Yes, reset</button> <button class="btn" id="no">Cancel</button>';
-    if(e.target.id==='yes'){S={...S,mastered:{},score:{},stars:{},paid:{},cents:0,stickers:[],gold:[],chests:{},streak:{last:'',days:0}};save();drawParent()}
+    if(e.target.id==='yes'){S={...S,mastered:{},score:{},stars:{},paid:{},cents:0,stickers:[],gold:[],chests:{},streak:{last:'',days:0},today:null,tvStages:{}};save();drawParent()}
     if(e.target.id==='no')drawParent()};
 }
 /* ---------- helpers for games ---------- */
